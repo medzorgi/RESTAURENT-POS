@@ -1,0 +1,1379 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Restaurant POS System</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        .menu-item:hover { transform: translateY(-2px); }
+        .category-btn.active { background: linear-gradient(135deg, #f97316, #ea580c); color: white; }
+        .order-item { animation: slideIn 0.2s ease-out; }
+        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .pin-dot { transition: all 0.15s ease; }
+        .pin-dot.filled { background-color: #f97316; transform: scale(1.1); }
+        .pin-btn:active { transform: scale(0.95); }
+        @keyframes shake {0%, 100% { transform: translateX(0); }25% { transform: translateX(-10px); }75% { transform: translateX(10px); }}
+        .shake { animation: shake 0.3s ease-in-out; }
+        @keyframes fadeIn {from { opacity: 0; transform: scale(0.95); }to { opacity: 1; transform: scale(1); }}
+        .fade-in { animation: fadeIn 0.3s ease-out; }
+        
+        /* Dark Theme Styles */
+        .dark body { background-color: #111827; }
+        .dark .bg-gray-100 { background-color: #1f2937; }
+        .dark .bg-white { background-color: #374151; }
+        .dark .bg-gray-50 { background-color: #4b5563; }
+        .dark .bg-gray-200 { background-color: #4b5563; }
+        .dark .text-gray-800 { color: #f3f4f6; }
+        .dark .text-gray-600 { color: #d1d5db; }
+        .dark .text-gray-500 { color: #9ca3af; }
+        .dark .text-gray-400 { color: #9ca3af; }
+        .dark .border-b { border-color: #4b5563; }
+        .dark .border-t { border-color: #4b5563; }
+        .dark .border-gray-200 { border-color: #4b5563; }
+        .dark .border-2 { border-color: #4b5563; }
+        .dark input { background-color: #374151; color: #f3f4f6; border-color: #4b5563; }
+        .dark input::placeholder { color: #9ca3af; }
+        .dark select { background-color: transparent; color: #f97316; }
+        .dark .bg-orange-100 { background-color: rgba(249, 115, 22, 0.2); }
+        .dark .bg-red-100 { background-color: rgba(239, 68, 68, 0.2); }
+        .dark .bg-green-100 { background-color: rgba(34, 197, 94, 0.2); }
+        .dark .bg-orange-50 { background-color: rgba(249, 115, 22, 0.15); }
+        .dark .shadow-sm { box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.3); }
+        .dark .shadow-lg { box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.4); }
+        
+        /* Theme toggle button */
+        .theme-toggle { transition: all 0.3s ease; }
+        .theme-toggle:hover { transform: rotate(15deg); }
+        
+        /* Print styles for ticket */
+        @media print {
+            body * { visibility: hidden; }
+            #successModal, #successModal * { visibility: visible; }
+            #successModal { 
+                position: absolute; 
+                left: 0; 
+                top: 0; 
+                width: 100%;
+                background: white !important;
+            }
+            #successModal > div {
+                max-width: 100% !important;
+                margin: 0 !important;
+                box-shadow: none !important;
+            }
+            #successModal button { display: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 h-screen overflow-hidden transition-colors duration-300">
+    <!-- Login Screen -->
+    <div id="loginScreen" class="fixed inset-0 bg-gradient-to-br from-gray-900 via-gray-800 to-gray-900 flex items-center justify-center z-50">
+        <div class="bg-white dark:bg-gray-700 rounded-3xl p-8 w-full max-w-sm mx-4 shadow-2xl fade-in transition-colors duration-300">
+            <!-- Logo -->
+            <div class="text-center mb-8">
+                <div class="w-20 h-20 bg-gradient-to-br from-orange-500 to-orange-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                    <i class="fas fa-utensils text-white text-3xl"></i>
+                </div>
+                <h1 class="text-2xl font-bold text-gray-800">Restaurant POS</h1>
+                <p class="text-gray-500 text-sm mt-1">Enter your PIN to continue</p>
+            </div>
+            <!-- User Selection -->
+            <div class="flex gap-2 mb-6">
+                <button onclick="selectUserType('admin')" id="adminBtn" class="user-type-btn flex-1 py-3 rounded-xl bg-orange-500 text-white font-semibold transition-all flex items-center justify-center gap-2">
+                    <i class="fas fa-user-shield"></i><span>Admin</span>
+                </button>
+                <button onclick="selectUserType('staff')" id="staffBtn" class="user-type-btn flex-1 py-3 rounded-xl bg-gray-200 text-gray-600 font-semibold transition-all flex items-center justify-center gap-2">
+                    <i class="fas fa-user"></i><span>Staff</span>
+                </button>
+            </div>
+            <!-- PIN Display -->
+            <div id="pinDisplay" class="flex justify-center gap-4 mb-6">
+                <div class="pin-dot w-4 h-4 rounded-full bg-gray-300"></div>
+                <div class="pin-dot w-4 h-4 rounded-full bg-gray-300"></div>
+                <div class="pin-dot w-4 h-4 rounded-full bg-gray-300"></div>
+                <div class="pin-dot w-4 h-4 rounded-full bg-gray-300"></div>
+            </div>
+            <!-- Error Message -->
+            <p id="pinError" class="text-red-500 text-center text-sm mb-4 hidden">Incorrect PIN. Please try again.</p>
+            <!-- PIN Pad -->
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <button onclick="enterPin('1')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">1</button>
+                <button onclick="enterPin('2')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">2</button>
+                <button onclick="enterPin('3')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">3</button>
+                <button onclick="enterPin('4')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">4</button>
+                <button onclick="enterPin('5')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">5</button>
+                <button onclick="enterPin('6')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">6</button>
+                <button onclick="enterPin('7')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">7</button>
+                <button onclick="enterPin('8')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">8</button>
+                <button onclick="enterPin('9')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">9</button>
+                <button onclick="clearPin()" class="pin-btn h-16 rounded-xl bg-red-100 hover:bg-red-200 text-red-600 font-semibold transition-all flex items-center justify-center"><i class="fas fa-times text-xl"></i></button>
+                <button onclick="enterPin('0')" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-2xl font-semibold text-gray-800 transition-all">0</button>
+                <button onclick="deletePin()" class="pin-btn h-16 rounded-xl bg-gray-100 hover:bg-gray-200 text-gray-600 font-semibold transition-all flex items-center justify-center"><i class="fas fa-backspace text-xl"></i></button>
+            </div>
+            <!-- PIN Hints -->
+            <div class="text-center text-sm text-gray-400">
+                <p>Admin PIN: <span class="font-mono bg-gray-100 px-2 py-1 rounded">1234</span></p>
+                <p class="mt-1">Staff PIN: <span class="font-mono bg-gray-100 px-2 py-1 rounded">0000</span></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main POS System -->
+    <div id="posSystem" class="hidden h-full">
+        <div class="flex h-full">
+            <!-- Left Sidebar - Categories -->
+            <div class="w-24 bg-gray-900 flex flex-col items-center py-6 gap-4">
+                <div class="text-orange-500 text-2xl font-bold mb-6"><i class="fas fa-utensils"></i></div>
+                <button onclick="filterCategory('all')" class="category-btn active w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="all">
+                    <i class="fas fa-th-large text-lg"></i><span class="text-xs mt-1">All</span>
+                </button>
+                <button onclick="filterCategory('appetizer')" class="category-btn w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="appetizer">
+                    <i class="fas fa-cheese text-lg"></i><span class="text-xs mt-1">Starters</span>
+                </button>
+                <button onclick="filterCategory('main')" class="category-btn w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="main">
+                    <i class="fas fa-drumstick-bite text-lg"></i><span class="text-xs mt-1">Mains</span>
+                </button>
+                <button onclick="filterCategory('pizza')" class="category-btn w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="pizza">
+                    <i class="fas fa-pizza-slice text-lg"></i><span class="text-xs mt-1">Pizza</span>
+                </button>
+                <button onclick="filterCategory('drink')" class="category-btn w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="drink">
+                    <i class="fas fa-wine-glass-alt text-lg"></i><span class="text-xs mt-1">Drinks</span>
+                </button>
+                <button onclick="filterCategory('dessert')" class="category-btn w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all" data-category="dessert">
+                    <i class="fas fa-ice-cream text-lg"></i><span class="text-xs mt-1">Desserts</span>
+                </button>
+                <div class="mt-auto space-y-2">
+                    <!-- Theme Toggle Button -->
+                    <button id="themeToggleBtn" onclick="toggleTheme()" class="theme-toggle w-16 h-16 rounded-xl flex flex-col items-center justify-center text-yellow-400 hover:bg-gray-800 transition-all">
+                        <i id="themeIcon" class="fas fa-moon text-lg"></i>
+                        <span class="text-xs mt-1">Theme</span>
+                    </button>
+                    <!-- Manage Items Button (Admin Only) -->
+                    <button id="manageItemsBtn" onclick="openManageItems()" class="w-16 h-16 rounded-xl flex flex-col items-center justify-center text-blue-400 hover:bg-gray-800 transition-all">
+                        <i class="fas fa-edit text-lg"></i><span class="text-xs mt-1">Items</span>
+                    </button>
+                    <button id="settingsBtn" onclick="openSettings()" class="w-16 h-16 rounded-xl flex flex-col items-center justify-center text-gray-400 hover:bg-gray-800 transition-all">
+                        <i class="fas fa-cog text-lg"></i><span class="text-xs mt-1">Settings</span>
+                    </button>
+                    <button onclick="logout()" class="w-16 h-16 rounded-xl flex flex-col items-center justify-center text-red-400 hover:bg-gray-800 transition-all">
+                        <i class="fas fa-sign-out-alt text-lg"></i><span class="text-xs mt-1">Logout</span>
+                    </button>
+                </div>
+            </div>
+            <!-- Main Content - Menu Items -->
+            <div class="flex-1 flex flex-col bg-gray-100 transition-colors duration-300">
+                <!-- Header -->
+                <div class="bg-white px-6 py-4 flex items-center justify-between shadow-sm transition-colors duration-300">
+                    <div>
+                        <h1 class="text-2xl font-bold text-gray-800">Restaurant POS</h1>
+                        <p class="text-gray-500 text-sm" id="currentDate"></p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="relative">
+                            <input type="text" placeholder="Search menu..." id="searchInput" onkeyup="searchMenu()" class="pl-10 pr-4 py-2 bg-gray-100 rounded-lg w-64 focus:outline-none focus:ring-2 focus:ring-orange-500 transition-colors duration-300">
+                            <i class="fas fa-search absolute left-3 top-3 text-gray-400"></i>
+                        </div>
+                        <div class="flex items-center gap-2 bg-orange-100 px-4 py-2 rounded-lg transition-colors duration-300">
+                            <i class="fas fa-table text-orange-600"></i>
+                            <select id="tableSelect" class="bg-transparent font-semibold text-orange-600 focus:outline-none">
+                                <option>Table 1</option>
+                                <option>Table 2</option>
+                                <option>Table 3</option>
+                                <option>Table 4</option>
+                                <option>Table 5</option>
+                                <option>Takeaway</option>
+                            </select>
+                        </div>
+                        <!-- User Badge -->
+                        <div id="userBadge" class="flex items-center gap-2 bg-gray-800 text-white px-4 py-2 rounded-lg">
+                            <i class="fas fa-user-shield"></i>
+                            <span id="userName" class="font-semibold">Admin</span>
+                        </div>
+                    </div>
+                </div>
+                <!-- Menu Grid -->
+                <div class="flex-1 p-6 overflow-y-auto scrollbar-hide">
+                    <div id="menuGrid" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-4">
+                        <!-- Menu items will be rendered here -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Sidebar - Order -->
+            <div class="w-96 bg-white flex flex-col shadow-lg transition-colors duration-300">
+                <!-- Order Header -->
+                <div class="p-4 border-b transition-colors duration-300">
+                    <div class="flex items-center justify-between mb-2">
+                        <h2 class="text-xl font-bold text-gray-800">Current Order</h2>
+                        <span class="bg-orange-100 text-orange-600 px-3 py-1 rounded-full text-sm font-semibold transition-colors duration-300" id="orderCount">0 items</span>
+                    </div>
+                    <div class="flex gap-2">
+                        <button onclick="setOrderType('dine-in')" class="order-type-btn flex-1 py-2 rounded-lg bg-orange-500 text-white font-semibold transition-all" data-type="dine-in">
+                            <i class="fas fa-utensils mr-2"></i>Dine In
+                        </button>
+                        <button onclick="setOrderType('takeaway')" class="order-type-btn flex-1 py-2 rounded-lg bg-gray-200 text-gray-600 font-semibold transition-all" data-type="takeaway">
+                            <i class="fas fa-shopping-bag mr-2"></i>Takeaway
+                        </button>
+                    </div>
+                </div>
+                <!-- Order Items -->
+                <div class="flex-1 overflow-y-auto p-4 scrollbar-hide" id="orderItems">
+                    <div id="emptyOrder" class="flex flex-col items-center justify-center h-full text-gray-400">
+                        <i class="fas fa-receipt text-6xl mb-4"></i>
+                        <p class="text-lg">No items in order</p>
+                        <p class="text-sm">Tap menu items to add</p>
+                    </div>
+                    <div id="orderList" class="space-y-3"></div>
+                </div>
+                <!-- Order Summary -->
+                <div class="p-4 border-t bg-gray-50 transition-colors duration-300">
+                    <div class="space-y-2 mb-4">
+                        <div class="flex justify-between text-gray-600">
+                            <span>Subtotal</span>
+                            <span id="subtotal">$0.00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-600">
+                            <span>Tax (10%)</span>
+                            <span id="tax">$0.00</span>
+                        </div>
+                        <div class="flex justify-between text-gray-600">
+                            <span>Discount</span>
+                            <span id="discount" class="text-green-600">-$0.00</span>
+                        </div>
+                        <div class="border-t pt-2 flex justify-between text-xl font-bold text-gray-800 transition-colors duration-300">
+                            <span>Total</span>
+                            <span id="total">$0.00</span>
+                        </div>
+                    </div>
+                    <div class="flex gap-2 mb-3">
+                        <button id="discountBtn" onclick="applyDiscount()" class="flex-1 py-3 rounded-lg bg-gray-200 text-gray-700 font-semibold hover:bg-gray-300 transition-all">
+                            <i class="fas fa-percent mr-2"></i>Discount
+                        </button>
+                        <button onclick="clearOrder()" class="flex-1 py-3 rounded-lg bg-red-100 text-red-600 font-semibold hover:bg-red-200 transition-all">
+                            <i class="fas fa-trash mr-2"></i>Clear
+                        </button>
+                    </div>
+                    <button onclick="processPayment()" class="w-full py-4 rounded-xl bg-gradient-to-r from-orange-500 to-orange-600 text-white font-bold text-lg hover:from-orange-600 hover:to-orange-700 transition-all shadow-lg">
+                        <i class="fas fa-credit-card mr-2"></i>Pay Now
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Payment Modal -->
+    <div id="paymentModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-40">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 transform transition-all">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800">Payment</h3>
+                <button onclick="closePaymentModal()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div class="text-center mb-6">
+                <p class="text-gray-500">Total Amount</p>
+                <p class="text-4xl font-bold text-orange-500" id="modalTotal">$0.00</p>
+            </div>
+            <div class="grid grid-cols-3 gap-3 mb-6">
+                <button onclick="selectPaymentMethod('cash')" class="payment-method-btn py-4 rounded-xl border-2 border-orange-500 bg-orange-50 flex flex-col items-center transition-colors duration-300">
+                    <i class="fas fa-money-bill-wave text-2xl text-orange-500 mb-2"></i>
+                    <span class="font-semibold text-orange-500">Cash</span>
+                </button>
+                <button onclick="selectPaymentMethod('card')" class="payment-method-btn py-4 rounded-xl border-2 border-gray-200 flex flex-col items-center hover:border-orange-500 hover:bg-orange-50 transition-all">
+                    <i class="fas fa-credit-card text-2xl text-gray-400 mb-2"></i>
+                    <span class="font-semibold text-gray-600">Card</span>
+                </button>
+                <button onclick="selectPaymentMethod('mobile')" class="payment-method-btn py-4 rounded-xl border-2 border-gray-200 flex flex-col items-center hover:border-orange-500 hover:bg-orange-50 transition-all">
+                    <i class="fas fa-mobile-alt text-2xl text-gray-400 mb-2"></i>
+                    <span class="font-semibold text-gray-600">Mobile</span>
+                </button>
+            </div>
+            <div class="mb-6" id="cashInput">
+                <label class="block text-gray-600 mb-2">Cash Received</label>
+                <input type="number" id="cashReceived" class="w-full px-4 py-3 border-2 rounded-xl text-xl font-semibold focus:outline-none focus:border-orange-500 transition-colors duration-300" placeholder="0.00">
+                <p class="mt-2 text-lg">Change: <span id="change" class="font-bold text-green-600">$0.00</span></p>
+            </div>
+            <button onclick="completePayment()" class="w-full py-4 rounded-xl bg-gradient-to-r from-green-500 to-green-600 text-white font-bold text-lg hover:from-green-600 hover:to-green-700 transition-all">
+                <i class="fas fa-check-circle mr-2"></i>Complete Payment
+            </button>
+        </div>
+    </div>
+
+    <!-- Ticket/Receipt Modal -->
+    <div id="successModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-40">
+        <div class="bg-white rounded-2xl w-full max-w-md mx-4 transform transition-all max-h-[90vh] overflow-y-auto">
+            <!-- Ticket Header -->
+            <div class="bg-gradient-to-r from-orange-500 to-orange-600 text-white p-6 rounded-t-2xl text-center">
+                <div class="w-16 h-16 bg-white bg-opacity-20 rounded-full flex items-center justify-center mx-auto mb-3">
+                    <i class="fas fa-receipt text-3xl"></i>
+                </div>
+                <h3 class="text-2xl font-bold">Order Confirmed!</h3>
+                <p class="text-orange-100 text-sm mt-1">Thank you for your order</p>
+            </div>
+            
+            <!-- Ticket Content -->
+            <div class="p-6">
+                <!-- Order Info -->
+                <div class="flex justify-between items-center mb-4 pb-4 border-b border-dashed border-gray-300">
+                    <div>
+                        <p class="text-gray-500 text-sm">Order #</p>
+                        <p class="font-bold text-gray-800" id="ticketOrderNumber">0001</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-gray-500 text-sm">Date & Time</p>
+                        <p class="font-semibold text-gray-800" id="ticketDateTime"></p>
+                    </div>
+                </div>
+                
+                <!-- Table/Type Info -->
+                <div class="flex justify-between items-center mb-4 pb-4 border-b border-dashed border-gray-300">
+                    <div>
+                        <p class="text-gray-500 text-sm">Type</p>
+                        <p class="font-semibold text-gray-800" id="ticketOrderType">Dine In</p>
+                    </div>
+                    <div class="text-right">
+                        <p class="text-gray-500 text-sm">Table</p>
+                        <p class="font-semibold text-gray-800" id="ticketTable">Table 1</p>
+                    </div>
+                </div>
+                
+                <!-- Order Items -->
+                <div class="mb-4 pb-4 border-b border-dashed border-gray-300">
+                    <p class="text-gray-500 text-sm mb-2">Items</p>
+                    <div id="ticketItems" class="space-y-2">
+                        <!-- Items will be rendered here -->
+                    </div>
+                </div>
+                
+                <!-- Totals -->
+                <div class="space-y-2 mb-4">
+                    <div class="flex justify-between text-gray-600">
+                        <span>Subtotal</span>
+                        <span id="ticketSubtotal">$0.00</span>
+                    </div>
+                    <div class="flex justify-between text-gray-600">
+                        <span>Tax</span>
+                        <span id="ticketTax">$0.00</span>
+                    </div>
+                    <div class="flex justify-between text-gray-600" id="ticketDiscountRow">
+                        <span>Discount</span>
+                        <span id="ticketDiscount" class="text-green-600">-$0.00</span>
+                    </div>
+                    <div class="flex justify-between text-xl font-bold text-gray-800 pt-2 border-t border-gray-300">
+                        <span>Total</span>
+                        <span id="ticketTotal">$0.00</span>
+                    </div>
+                </div>
+                
+                <!-- Payment Info -->
+                <div class="bg-green-50 rounded-xl p-4 mb-4 text-center transition-colors duration-300">
+                    <div class="flex items-center justify-center gap-2 text-green-600">
+                        <i class="fas fa-check-circle"></i>
+                        <span class="font-semibold">Paid via <span id="ticketPaymentMethod">Cash</span></span>
+                    </div>
+                    <p class="text-gray-500 text-sm mt-1" id="ticketChangeInfo"></p>
+                </div>
+                
+                <!-- Served By -->
+                <div class="text-center text-gray-500 text-sm mb-4">
+                    <p>Served by: <span id="ticketServer" class="font-semibold">Admin</span></p>
+                </div>
+                
+                <!-- Actions -->
+                <div class="flex gap-3">
+                    <button onclick="printTicket()" class="flex-1 py-3 rounded-xl bg-gray-200 text-gray-700 font-semibold hover:bg-gray-300 transition-all">
+                        <i class="fas fa-print mr-2"></i>Print
+                    </button>
+                    <button onclick="closeSuccessModal()" class="flex-1 py-3 rounded-xl bg-orange-500 text-white font-bold hover:bg-orange-600 transition-all">
+                        <i class="fas fa-plus mr-2"></i>New Order
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Settings Modal (Admin Only) -->
+    <div id="settingsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-40">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-lg mx-4 transform transition-all max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800"><i class="fas fa-cog mr-2 text-orange-500"></i>Settings</h3>
+                <button onclick="closeSettings()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <!-- Theme Toggle in Settings -->
+            <div class="mb-6 p-4 bg-gray-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-palette mr-2 text-purple-500"></i>Theme</h4>
+                <div class="flex items-center justify-between">
+                    <span class="text-gray-600">Dark Mode</span>
+                    <button onclick="toggleTheme()" id="settingsThemeToggle" class="relative w-14 h-8 bg-gray-300 rounded-full transition-colors duration-300">
+                        <span id="settingsThemeKnob" class="absolute left-1 top-1 w-6 h-6 bg-white rounded-full shadow transition-transform duration-300"></span>
+                    </button>
+                </div>
+            </div>
+            <!-- Tax Settings -->
+            <div class="mb-6 p-4 bg-gray-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-percentage mr-2 text-orange-500"></i>Tax Rate</h4>
+                <div class="flex items-center gap-3">
+                    <input type="number" id="taxRateInput" value="10" min="0" max="100" class="flex-1 px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300">
+                    <span class="text-gray-600">%</span>
+                    <button onclick="saveTaxRate()" class="px-4 py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-all">Save</button>
+                </div>
+            </div>
+            <!-- Change PIN -->
+            <div class="mb-6 p-4 bg-gray-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-key mr-2 text-orange-500"></i>Change Admin PIN</h4>
+                <div class="space-y-3">
+                    <input type="password" id="newAdminPin" maxlength="4" placeholder="New 4-digit PIN" class="w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300">
+                    <button onclick="changeAdminPin()" class="w-full py-2 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-all">Update Admin PIN</button>
+                </div>
+            </div>
+            <div class="mb-6 p-4 bg-gray-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-key mr-2 text-blue-500"></i>Change Staff PIN</h4>
+                <div class="space-y-3">
+                    <input type="password" id="newStaffPin" maxlength="4" placeholder="New 4-digit PIN" class="w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300">
+                    <button onclick="changeStaffPin()" class="w-full py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all">Update Staff PIN</button>
+                </div>
+            </div>
+            <!-- Sales Summary -->
+            <div class="p-4 bg-gray-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-chart-bar mr-2 text-green-500"></i>Today's Sales</h4>
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="bg-white p-4 rounded-lg text-center transition-colors duration-300">
+                        <p class="text-gray-500 text-sm">Total Orders</p>
+                        <p class="text-2xl font-bold text-gray-800" id="totalOrders">0</p>
+                    </div>
+                    <div class="bg-white p-4 rounded-lg text-center transition-colors duration-300">
+                        <p class="text-gray-500 text-sm">Total Revenue</p>
+                        <p class="text-2xl font-bold text-green-600" id="totalRevenue">$0.00</p>
+                    </div>
+                </div>
+                <button onclick="resetSales()" class="w-full mt-4 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all">
+                    <i class="fas fa-refresh mr-2"></i>Reset Daily Sales
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Manage Items Modal (Admin Only) -->
+    <div id="manageItemsModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-40">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-4xl mx-4 transform transition-all max-h-[90vh] overflow-y-auto">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-2xl font-bold text-gray-800"><i class="fas fa-edit mr-2 text-blue-500"></i>Manage Menu Items</h3>
+                <button onclick="closeManageItems()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            
+            <!-- Add New Item Form -->
+            <div class="mb-6 p-4 bg-blue-50 rounded-xl transition-colors duration-300">
+                <h4 class="font-semibold text-gray-800 mb-3"><i class="fas fa-plus-circle mr-2 text-blue-500"></i>Add New Item</h4>
+                <div class="flex gap-4">
+                    <!-- Image Preview -->
+                    <div class="flex-shrink-0">
+                        <div id="newItemImagePreview" class="w-24 h-24 bg-gray-200 rounded-xl flex items-center justify-center cursor-pointer hover:bg-gray-300 transition-all border-2 border-dashed border-gray-400" onclick="document.getElementById('newItemImageInput').click()">
+                            <div class="text-center text-gray-500">
+                                <i class="fas fa-camera text-2xl"></i>
+                                <p class="text-xs mt-1">Add Photo</p>
+                            </div>
+                        </div>
+                        <input type="file" id="newItemImageInput" accept="image/*" class="hidden" onchange="previewNewItemImage(this)">
+                    </div>
+                    <!-- Form Fields -->
+                    <div class="flex-1 grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <input type="text" id="newItemName" placeholder="Item Name" class="px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-blue-500 transition-colors duration-300">
+                        <input type="number" id="newItemPrice" placeholder="Price" step="0.01" min="0" class="px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-blue-500 transition-colors duration-300">
+                        <select id="newItemCategory" class="px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-blue-500 transition-colors duration-300 bg-white">
+                            <option value="appetizer">Starters</option>
+                            <option value="main">Mains</option>
+                            <option value="pizza">Pizza</option>
+                            <option value="drink">Drinks</option>
+                            <option value="dessert">Desserts</option>
+                        </select>
+                        <button onclick="addNewItem()" class="px-4 py-2 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition-all font-semibold">
+                            <i class="fas fa-plus mr-2"></i>Add Item
+                        </button>
+                    </div>
+                </div>
+                <p class="text-xs text-gray-500 mt-2"><i class="fas fa-info-circle mr-1"></i>Click the image area to upload a photo, or leave empty for default icon</p>
+            </div>
+            
+            <!-- Filter Items -->
+            <div class="mb-4 flex items-center gap-3">
+                <span class="text-gray-600 font-semibold">Filter:</span>
+                <select id="manageItemsFilter" onchange="renderManageItemsList()" class="px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300 bg-white">
+                    <option value="all">All Categories</option>
+                    <option value="appetizer">Starters</option>
+                    <option value="main">Mains</option>
+                    <option value="pizza">Pizza</option>
+                    <option value="drink">Drinks</option>
+                    <option value="dessert">Desserts</option>
+                </select>
+                <span class="text-gray-500 text-sm ml-auto" id="itemCount">0 items</span>
+            </div>
+            
+            <!-- Items List -->
+            <div id="manageItemsList" class="space-y-2 max-h-96 overflow-y-auto">
+                <!-- Items will be rendered here -->
+            </div>
+        </div>
+    </div>
+
+    <!-- Edit Item Modal -->
+    <div id="editItemModal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-2xl p-6 w-full max-w-md mx-4 transform transition-all">
+            <div class="flex justify-between items-center mb-6">
+                <h3 class="text-xl font-bold text-gray-800"><i class="fas fa-edit mr-2 text-orange-500"></i>Edit Item</h3>
+                <button onclick="closeEditItem()" class="text-gray-400 hover:text-gray-600">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <input type="hidden" id="editItemId">
+            <div class="space-y-4">
+                <!-- Image Upload -->
+                <div class="flex justify-center">
+                    <div id="editItemImagePreview" class="w-32 h-32 bg-gray-200 rounded-xl flex items-center justify-center cursor-pointer hover:bg-gray-300 transition-all border-2 border-dashed border-gray-400" onclick="document.getElementById('editItemImageInput').click()">
+                        <div class="text-center text-gray-500">
+                            <i class="fas fa-camera text-3xl"></i>
+                            <p class="text-xs mt-1">Change Photo</p>
+                        </div>
+                    </div>
+                    <input type="file" id="editItemImageInput" accept="image/*" class="hidden" onchange="previewEditItemImage(this)">
+                </div>
+                <div>
+                    <label class="block text-gray-600 mb-1 text-sm">Item Name</label>
+                    <input type="text" id="editItemName" class="w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300">
+                </div>
+                <div>
+                    <label class="block text-gray-600 mb-1 text-sm">Price ($)</label>
+                    <input type="number" id="editItemPrice" step="0.01" min="0" class="w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300">
+                </div>
+                <div>
+                    <label class="block text-gray-600 mb-1 text-sm">Category</label>
+                    <select id="editItemCategory" class="w-full px-4 py-2 border-2 rounded-lg focus:outline-none focus:border-orange-500 transition-colors duration-300 bg-white">
+                        <option value="appetizer">Starters</option>
+                        <option value="main">Mains</option>
+                        <option value="pizza">Pizza</option>
+                        <option value="drink">Drinks</option>
+                        <option value="dessert">Desserts</option>
+                    </select>
+                </div>
+                <button onclick="saveEditItem()" class="w-full py-3 bg-orange-500 text-white rounded-lg hover:bg-orange-600 transition-all font-semibold">
+                    <i class="fas fa-save mr-2"></i>Save Changes
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Theme Management
+        let isDarkMode = localStorage.getItem('darkMode') === 'true';
+        
+        function initTheme() {
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark');
+                updateThemeUI(true);
+            }
+        }
+        
+        function toggleTheme() {
+            isDarkMode = !isDarkMode;
+            localStorage.setItem('darkMode', isDarkMode);
+            
+            if (isDarkMode) {
+                document.documentElement.classList.add('dark');
+            } else {
+                document.documentElement.classList.remove('dark');
+            }
+            updateThemeUI(isDarkMode);
+        }
+        
+        function updateThemeUI(dark) {
+            const themeIcon = document.getElementById('themeIcon');
+            const settingsToggle = document.getElementById('settingsThemeToggle');
+            const settingsKnob = document.getElementById('settingsThemeKnob');
+            
+            if (themeIcon) {
+                themeIcon.className = dark ? 'fas fa-sun text-lg' : 'fas fa-moon text-lg';
+            }
+            if (settingsToggle) {
+                settingsToggle.className = dark 
+                    ? 'relative w-14 h-8 bg-orange-500 rounded-full transition-colors duration-300'
+                    : 'relative w-14 h-8 bg-gray-300 rounded-full transition-colors duration-300';
+            }
+            if (settingsKnob) {
+                settingsKnob.style.transform = dark ? 'translateX(24px)' : 'translateX(0)';
+            }
+        }
+        
+        // Initialize theme on page load
+        initTheme();
+
+        // PIN Codes for Login
+        let users = {
+            admin: { pin: '1234', name: 'Admin', role: 'admin' },
+            staff: { pin: '0000', name: 'Staff', role: 'staff' }
+        };
+        let currentUser = null;
+        let enteredPin = '';
+        let selectedUserType = 'admin';
+        let taxRate = 10;
+        let dailyOrders = 0;
+        let dailyRevenue = 0;
+
+        // Menu Data - Now mutable for manage items feature
+        let menuItems = [
+            { id: 1, name: "Caesar Salad", price: 8.99, category: "appetizer", image: "🥗" },
+            { id: 2, name: "Garlic Bread", price: 4.99, category: "appetizer", image: "🍞" },
+            { id: 3, name: "Soup of Day", price: 5.99, category: "appetizer", image: "🍲" },
+            { id: 4, name: "Spring Rolls", price: 6.99, category: "appetizer", image: "🥟" },
+            { id: 5, name: "Grilled Salmon", price: 22.99, category: "main", image: "🐟" },
+            { id: 6, name: "Beef Steak", price: 28.99, category: "main", image: "🥩" },
+            { id: 7, name: "Chicken Pasta", price: 16.99, category: "main", image: "🍝" },
+            { id: 8, name: "Lamb Chops", price: 26.99, category: "main", image: "🍖" },
+            { id: 9, name: "Veggie Burger", price: 14.99, category: "main", image: "🍔" },
+            { id: 10, name: "Margherita", price: 12.99, category: "pizza", image: "🍕" },
+            { id: 11, name: "Pepperoni", price: 14.99, category: "pizza", image: "🍕" },
+            { id: 12, name: "BBQ Chicken", price: 15.99, category: "pizza", image: "🍕" },
+            { id: 13, name: "Vegetarian", price: 13.99, category: "pizza", image: "🍕" },
+            { id: 14, name: "Coca Cola", price: 2.99, category: "drink", image: "🥤" },
+            { id: 15, name: "Fresh Juice", price: 4.99, category: "drink", image: "🧃" },
+            { id: 16, name: "Lemonade", price: 3.99, category: "drink", image: "🍋" },
+            { id: 17, name: "Iced Coffee", price: 4.49, category: "drink", image: "☕" },
+            { id: 18, name: "Red Wine", price: 8.99, category: "drink", image: "🍷" },
+            { id: 19, name: "Chocolate Cake", price: 7.99, category: "dessert", image: "🍰" },
+            { id: 20, name: "Ice Cream", price: 5.99, category: "dessert", image: "🍨" },
+            { id: 21, name: "Tiramisu", price: 8.99, category: "dessert", image: "🧁" },
+            { id: 22, name: "Cheesecake", price: 7.99, category: "dessert", image: "🍰" },
+        ];
+
+        let order = [];
+        let currentCategory = 'all';
+        let discountPercent = 0;
+        let selectedPaymentMethod = 'cash';
+
+        // ==================== LOGIN FUNCTIONS ====================
+        function selectUserType(type) {
+            selectedUserType = type;
+            enteredPin = '';
+            updatePinDisplay();
+            document.getElementById('pinError').classList.add('hidden');
+            document.querySelectorAll('.user-type-btn').forEach(btn => {
+                btn.classList.remove('bg-orange-500', 'text-white');
+                btn.classList.add('bg-gray-200', 'text-gray-600');
+            });
+            if (type === 'admin') {
+                document.getElementById('adminBtn').classList.remove('bg-gray-200', 'text-gray-600');
+                document.getElementById('adminBtn').classList.add('bg-orange-500', 'text-white');
+            } else {
+                document.getElementById('staffBtn').classList.remove('bg-gray-200', 'text-gray-600');
+                document.getElementById('staffBtn').classList.add('bg-orange-500', 'text-white');
+            }
+        }
+
+        function enterPin(digit) {
+            if (enteredPin.length < 4) {
+                enteredPin += digit;
+                updatePinDisplay();
+                document.getElementById('pinError').classList.add('hidden');
+                if (enteredPin.length === 4) {
+                    setTimeout(validatePin, 200);
+                }
+            }
+        }
+
+        function deletePin() {
+            if (enteredPin.length > 0) {
+                enteredPin = enteredPin.slice(0, -1);
+                updatePinDisplay();
+            }
+        }
+
+        function clearPin() {
+            enteredPin = '';
+            updatePinDisplay();
+            document.getElementById('pinError').classList.add('hidden');
+        }
+
+        function updatePinDisplay() {
+            const dots = document.querySelectorAll('.pin-dot');
+            dots.forEach((dot, index) => {
+                if (index < enteredPin.length) {
+                    dot.classList.add('filled');
+                } else {
+                    dot.classList.remove('filled');
+                }
+            });
+        }
+
+        function validatePin() {
+            const user = users[selectedUserType];
+            if (user && enteredPin === user.pin) {
+                currentUser = { ...user, type: selectedUserType };
+                loginSuccess();
+            } else {
+                loginFailed();
+            }
+        }
+
+        function loginSuccess() {
+            document.getElementById('loginScreen').classList.add('hidden');
+            document.getElementById('posSystem').classList.remove('hidden');
+            const icon = currentUser.role === 'admin' ? 'fa-user-shield' : 'fa-user';
+            document.getElementById('userBadge').innerHTML = `<i class="fas ${icon}"></i><span id="userName" class="font-semibold">${currentUser.name}</span>`;
+            if (currentUser.role === 'staff') {
+                document.getElementById('settingsBtn').classList.add('hidden');
+                document.getElementById('manageItemsBtn').classList.add('hidden');
+                document.getElementById('discountBtn').classList.add('opacity-50', 'pointer-events-none');
+            } else {
+                document.getElementById('settingsBtn').classList.remove('hidden');
+                document.getElementById('manageItemsBtn').classList.remove('hidden');
+                document.getElementById('discountBtn').classList.remove('opacity-50', 'pointer-events-none');
+            }
+            renderMenu();
+            updateDate();
+            setInterval(updateDate, 60000);
+        }
+
+        function loginFailed() {
+            const pinDisplay = document.getElementById('pinDisplay');
+            pinDisplay.classList.add('shake');
+            document.getElementById('pinError').classList.remove('hidden');
+            setTimeout(() => {
+                pinDisplay.classList.remove('shake');
+                clearPin();
+            }, 300);
+        }
+
+        function logout() {
+            if (confirm('Are you sure you want to logout?')) {
+                currentUser = null;
+                enteredPin = '';
+                order = [];
+                discountPercent = 0;
+                updatePinDisplay();
+                updateOrderDisplay();
+                document.getElementById('posSystem').classList.add('hidden');
+                document.getElementById('loginScreen').classList.remove('hidden');
+            }
+        }
+
+        // ==================== SETTINGS FUNCTIONS ====================
+        function openSettings() {
+            if (currentUser.role !== 'admin') {
+                alert('Access denied. Admin only.');
+                return;
+            }
+            document.getElementById('taxRateInput').value = taxRate;
+            document.getElementById('totalOrders').textContent = dailyOrders;
+            document.getElementById('totalRevenue').textContent = `$${dailyRevenue.toFixed(2)}`;
+            updateThemeUI(isDarkMode);
+            document.getElementById('settingsModal').classList.remove('hidden');
+            document.getElementById('settingsModal').classList.add('flex');
+        }
+
+        function closeSettings() {
+            document.getElementById('settingsModal').classList.add('hidden');
+            document.getElementById('settingsModal').classList.remove('flex');
+        }
+
+        function saveTaxRate() {
+            const newRate = parseFloat(document.getElementById('taxRateInput').value);
+            if (!isNaN(newRate) && newRate >= 0 && newRate <= 100) {
+                taxRate = newRate;
+                updateTotals();
+                alert(`Tax rate updated to ${taxRate}%`);
+            } else {
+                alert('Please enter a valid tax rate (0-100)');
+            }
+        }
+
+        function changeAdminPin() {
+            const newPin = document.getElementById('newAdminPin').value;
+            if (newPin.length === 4 && /^\d+$/.test(newPin)) {
+                users.admin.pin = newPin;
+                document.getElementById('newAdminPin').value = '';
+                alert('Admin PIN updated successfully!');
+            } else {
+                alert('Please enter a valid 4-digit PIN');
+            }
+        }
+
+        function changeStaffPin() {
+            const newPin = document.getElementById('newStaffPin').value;
+            if (newPin.length === 4 && /^\d+$/.test(newPin)) {
+                users.staff.pin = newPin;
+                document.getElementById('newStaffPin').value = '';
+                alert('Staff PIN updated successfully!');
+            } else {
+                alert('Please enter a valid 4-digit PIN');
+            }
+        }
+
+        function resetSales() {
+            if (confirm('Are you sure you want to reset daily sales?')) {
+                dailyOrders = 0;
+                dailyRevenue = 0;
+                document.getElementById('totalOrders').textContent = '0';
+                document.getElementById('totalRevenue').textContent = '$0.00';
+            }
+        }
+
+        // ==================== POS FUNCTIONS ====================
+        function updateDate() {
+            const now = new Date();
+            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
+            document.getElementById('currentDate').textContent = now.toLocaleDateString('en-US', options);
+        }
+
+        function renderMenu(items = menuItems) {
+            const grid = document.getElementById('menuGrid');
+            const filteredItems = currentCategory === 'all' ? items : items.filter(item => item.category === currentCategory);
+            grid.innerHTML = filteredItems.map(item => `
+                <div onclick="addToOrder(${item.id})" class="menu-item bg-white rounded-2xl p-4 cursor-pointer shadow-sm hover:shadow-lg transition-all">
+                    <div class="mb-3 text-center h-16 flex items-center justify-center">${renderItemImage(item, 'text-5xl')}</div>
+                    <h3 class="font-semibold text-gray-800 text-center mb-1">${item.name}</h3>
+                    <p class="text-orange-500 font-bold text-center text-lg">$${item.price.toFixed(2)}</p>
+                </div>
+            `).join('');
+        }
+
+        function filterCategory(category) {
+            currentCategory = category;
+            document.querySelectorAll('.category-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if (btn.dataset.category === category) {
+                    btn.classList.add('active');
+                }
+            });
+            renderMenu();
+        }
+
+        function searchMenu() {
+            const query = document.getElementById('searchInput').value.toLowerCase();
+            const filtered = menuItems.filter(item => item.name.toLowerCase().includes(query));
+            renderMenu(filtered);
+        }
+
+        function addToOrder(itemId) {
+            const item = menuItems.find(i => i.id === itemId);
+            const existingItem = order.find(i => i.id === itemId);
+            if (existingItem) {
+                existingItem.quantity++;
+            } else {
+                order.push({ ...item, quantity: 1 });
+            }
+            updateOrderDisplay();
+        }
+
+        function removeFromOrder(itemId) {
+            const index = order.findIndex(i => i.id === itemId);
+            if (index > -1) {
+                if (order[index].quantity > 1) {
+                    order[index].quantity--;
+                } else {
+                    order.splice(index, 1);
+                }
+            }
+            updateOrderDisplay();
+        }
+
+        function updateQuantity(itemId, change) {
+            const item = order.find(i => i.id === itemId);
+            if (item) {
+                item.quantity += change;
+                if (item.quantity <= 0) {
+                    order = order.filter(i => i.id !== itemId);
+                }
+            }
+            updateOrderDisplay();
+        }
+
+        function updateOrderDisplay() {
+            const orderList = document.getElementById('orderList');
+            const emptyOrder = document.getElementById('emptyOrder');
+            const orderCount = document.getElementById('orderCount');
+            const totalItems = order.reduce((sum, item) => sum + item.quantity, 0);
+            orderCount.textContent = `${totalItems} item${totalItems !== 1 ? 's' : ''}`;
+            if (order.length === 0) {
+                emptyOrder.classList.remove('hidden');
+                orderList.innerHTML = '';
+            } else {
+                emptyOrder.classList.add('hidden');
+                orderList.innerHTML = order.map(item => `
+                    <div class="order-item bg-gray-50 rounded-xl p-3 flex items-center gap-3 transition-colors duration-300">
+                        ${renderItemImage(item, 'text-2xl')}
+                        <div class="flex-1">
+                            <h4 class="font-semibold text-gray-800">${item.name}</h4>
+                            <p class="text-orange-500 font-bold">$${(item.price * item.quantity).toFixed(2)}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button onclick="updateQuantity(${item.id}, -1)" class="w-8 h-8 rounded-lg bg-gray-200 hover:bg-gray-300 flex items-center justify-center transition-colors duration-300">
+                                <i class="fas fa-minus text-xs"></i>
+                            </button>
+                            <span class="w-8 text-center font-semibold">${item.quantity}</span>
+                            <button onclick="updateQuantity(${item.id}, 1)" class="w-8 h-8 rounded-lg bg-orange-500 text-white hover:bg-orange-600 flex items-center justify-center">
+                                <i class="fas fa-plus text-xs"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+            updateTotals();
+        }
+
+        function updateTotals() {
+            const subtotal = order.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const taxAmount = subtotal * (taxRate / 100);
+            const discountAmount = subtotal * (discountPercent / 100);
+            const total = subtotal + taxAmount - discountAmount;
+            document.getElementById('subtotal').textContent = `$${subtotal.toFixed(2)}`;
+            document.getElementById('tax').textContent = `$${taxAmount.toFixed(2)}`;
+            document.getElementById('discount').textContent = `-$${discountAmount.toFixed(2)}`;
+            document.getElementById('total').textContent = `$${total.toFixed(2)}`;
+        }
+
+        function setOrderType(type) {
+            document.querySelectorAll('.order-type-btn').forEach(btn => {
+                if (btn.dataset.type === type) {
+                    btn.classList.remove('bg-gray-200', 'text-gray-600');
+                    btn.classList.add('bg-orange-500', 'text-white');
+                } else {
+                    btn.classList.remove('bg-orange-500', 'text-white');
+                    btn.classList.add('bg-gray-200', 'text-gray-600');
+                }
+            });
+        }
+
+        function clearOrder() {
+            if (order.length > 0 && confirm('Clear all items from order?')) {
+                order = [];
+                discountPercent = 0;
+                updateOrderDisplay();
+            }
+        }
+
+        function applyDiscount() {
+            if (currentUser.role !== 'admin') {
+                alert('Only admin can apply discounts');
+                return;
+            }
+            const discount = prompt('Enter discount percentage (0-100):', discountPercent);
+            if (discount !== null) {
+                const value = parseFloat(discount);
+                if (!isNaN(value) && value >= 0 && value <= 100) {
+                    discountPercent = value;
+                    updateTotals();
+                }
+            }
+        }
+
+        function processPayment() {
+            if (order.length === 0) {
+                alert('Please add items to the order first!');
+                return;
+            }
+            const subtotal = order.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const taxAmount = subtotal * (taxRate / 100);
+            const discountAmount = subtotal * (discountPercent / 100);
+            const total = subtotal + taxAmount - discountAmount;
+            document.getElementById('modalTotal').textContent = `$${total.toFixed(2)}`;
+            document.getElementById('paymentModal').classList.remove('hidden');
+            document.getElementById('paymentModal').classList.add('flex');
+        }
+
+        function closePaymentModal() {
+            document.getElementById('paymentModal').classList.add('hidden');
+            document.getElementById('paymentModal').classList.remove('flex');
+        }
+
+        function selectPaymentMethod(method) {
+            selectedPaymentMethod = method;
+            document.querySelectorAll('.payment-method-btn').forEach(btn => {
+                btn.classList.remove('border-orange-500', 'bg-orange-50');
+                btn.classList.add('border-gray-200');
+                btn.querySelector('i').classList.remove('text-orange-500');
+                btn.querySelector('i').classList.add('text-gray-400');
+                btn.querySelector('span').classList.remove('text-orange-500');
+                btn.querySelector('span').classList.add('text-gray-600');
+            });
+            event.currentTarget.classList.remove('border-gray-200');
+            event.currentTarget.classList.add('border-orange-500', 'bg-orange-50');
+            event.currentTarget.querySelector('i').classList.remove('text-gray-400');
+            event.currentTarget.querySelector('i').classList.add('text-orange-500');
+            event.currentTarget.querySelector('span').classList.remove('text-gray-600');
+            event.currentTarget.querySelector('span').classList.add('text-orange-500');
+            document.getElementById('cashInput').style.display = method === 'cash' ? 'block' : 'none';
+        }
+
+        document.getElementById('cashReceived').addEventListener('input', function() {
+            const subtotal = order.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const taxAmount = subtotal * (taxRate / 100);
+            const discountAmount = subtotal * (discountPercent / 100);
+            const total = subtotal + taxAmount - discountAmount;
+            const received = parseFloat(this.value) || 0;
+            const change = Math.max(0, received - total);
+            document.getElementById('change').textContent = `$${change.toFixed(2)}`;
+        });
+
+        let orderNumber = parseInt(localStorage.getItem('orderNumber') || '0');
+        let lastOrderData = null; // Store last order for ticket
+
+        function completePayment() {
+            const subtotal = order.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+            const taxAmount = subtotal * (taxRate / 100);
+            const discountAmount = subtotal * (discountPercent / 100);
+            const total = subtotal + taxAmount - discountAmount;
+            const cashReceived = parseFloat(document.getElementById('cashReceived').value) || 0;
+            const change = Math.max(0, cashReceived - total);
+            
+            dailyOrders++;
+            dailyRevenue += total;
+            orderNumber++;
+            localStorage.setItem('orderNumber', orderNumber);
+            
+            // Store order data for ticket
+            lastOrderData = {
+                orderNumber: orderNumber,
+                items: [...order],
+                subtotal: subtotal,
+                tax: taxAmount,
+                discount: discountAmount,
+                total: total,
+                paymentMethod: selectedPaymentMethod,
+                cashReceived: cashReceived,
+                change: change,
+                table: document.getElementById('tableSelect').value,
+                orderType: document.querySelector('.order-type-btn.bg-orange-500') ? 
+                    (document.querySelector('.order-type-btn.bg-orange-500').dataset.type === 'dine-in' ? 'Dine In' : 'Takeaway') : 'Dine In',
+                server: currentUser ? currentUser.name : 'Staff',
+                dateTime: new Date()
+            };
+            
+            closePaymentModal();
+            showTicket();
+        }
+
+        function showTicket() {
+            if (!lastOrderData) return;
+            
+            // Order number
+            document.getElementById('ticketOrderNumber').textContent = String(lastOrderData.orderNumber).padStart(4, '0');
+            
+            // Date & Time
+            const dt = lastOrderData.dateTime;
+            document.getElementById('ticketDateTime').textContent = dt.toLocaleDateString('en-US', { 
+                month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' 
+            });
+            
+            // Order type and table
+            document.getElementById('ticketOrderType').textContent = lastOrderData.orderType;
+            document.getElementById('ticketTable').textContent = lastOrderData.table;
+            
+            // Items
+            document.getElementById('ticketItems').innerHTML = lastOrderData.items.map(item => `
+                <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-2">
+                        <span class="text-gray-600">${item.quantity}x</span>
+                        <span class="text-gray-800">${item.name}</span>
+                    </div>
+                    <span class="font-semibold text-gray-800">$${(item.price * item.quantity).toFixed(2)}</span>
+                </div>
+            `).join('');
+            
+            // Totals
+            document.getElementById('ticketSubtotal').textContent = `$${lastOrderData.subtotal.toFixed(2)}`;
+            document.getElementById('ticketTax').textContent = `$${lastOrderData.tax.toFixed(2)}`;
+            document.getElementById('ticketDiscount').textContent = `-$${lastOrderData.discount.toFixed(2)}`;
+            document.getElementById('ticketTotal').textContent = `$${lastOrderData.total.toFixed(2)}`;
+            
+            // Hide discount row if no discount
+            document.getElementById('ticketDiscountRow').style.display = lastOrderData.discount > 0 ? 'flex' : 'none';
+            
+            // Payment method
+            const methodNames = { cash: 'Cash', card: 'Card', mobile: 'Mobile Pay' };
+            document.getElementById('ticketPaymentMethod').textContent = methodNames[lastOrderData.paymentMethod] || 'Cash';
+            
+            // Change info (only for cash)
+            if (lastOrderData.paymentMethod === 'cash' && lastOrderData.change > 0) {
+                document.getElementById('ticketChangeInfo').textContent = `Change: $${lastOrderData.change.toFixed(2)}`;
+                document.getElementById('ticketChangeInfo').style.display = 'block';
+            } else {
+                document.getElementById('ticketChangeInfo').style.display = 'none';
+            }
+            
+            // Server
+            document.getElementById('ticketServer').textContent = lastOrderData.server;
+            
+            // Show modal
+            document.getElementById('successModal').classList.remove('hidden');
+            document.getElementById('successModal').classList.add('flex');
+        }
+
+        function printTicket() {
+            window.print();
+        }
+
+        function closeSuccessModal() {
+            document.getElementById('successModal').classList.add('hidden');
+            document.getElementById('successModal').classList.remove('flex');
+            order = [];
+            discountPercent = 0;
+            lastOrderData = null;
+            document.getElementById('cashReceived').value = '';
+            document.getElementById('change').textContent = '$0.00';
+            updateOrderDisplay();
+        }
+
+        // ==================== MANAGE ITEMS FUNCTIONS ====================
+        let nextItemId = 23; // Start after existing items
+        let newItemImageData = null; // Store base64 image for new item
+        let editItemImageData = null; // Store base64 image for edit item
+
+        // Image preview for new item
+        function previewNewItemImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    newItemImageData = e.target.result;
+                    const preview = document.getElementById('newItemImagePreview');
+                    preview.innerHTML = `<img src="${newItemImageData}" class="w-full h-full object-cover rounded-xl">`;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Image preview for edit item
+        function previewEditItemImage(input) {
+            if (input.files && input.files[0]) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    editItemImageData = e.target.result;
+                    const preview = document.getElementById('editItemImagePreview');
+                    preview.innerHTML = `<img src="${editItemImageData}" class="w-full h-full object-cover rounded-xl">`;
+                };
+                reader.readAsDataURL(input.files[0]);
+            }
+        }
+
+        // Helper to render item image (supports both emoji and base64)
+        function renderItemImage(item, size = 'text-5xl') {
+            if (item.image && item.image.startsWith('data:image')) {
+                const sizeClass = size === 'text-5xl' ? 'w-16 h-16' : (size === 'text-3xl' ? 'w-12 h-12' : 'w-8 h-8');
+                return `<img src="${item.image}" class="${sizeClass} object-cover rounded-lg mx-auto">`;
+            }
+            return `<span class="${size}">${item.image || '🍽️'}</span>`;
+        }
+
+        // Reset new item form
+        function resetNewItemForm() {
+            document.getElementById('newItemName').value = '';
+            document.getElementById('newItemPrice').value = '';
+            document.getElementById('newItemImageInput').value = '';
+            newItemImageData = null;
+            document.getElementById('newItemImagePreview').innerHTML = `
+                <div class="text-center text-gray-500">
+                    <i class="fas fa-camera text-2xl"></i>
+                    <p class="text-xs mt-1">Add Photo</p>
+                </div>
+            `;
+        }
+
+        function openManageItems() {
+            if (currentUser.role !== 'admin') {
+                alert('Access denied. Admin only.');
+                return;
+            }
+            renderManageItemsList();
+            document.getElementById('manageItemsModal').classList.remove('hidden');
+            document.getElementById('manageItemsModal').classList.add('flex');
+        }
+
+        function closeManageItems() {
+            document.getElementById('manageItemsModal').classList.add('hidden');
+            document.getElementById('manageItemsModal').classList.remove('flex');
+            resetNewItemForm();
+        }
+
+        function renderManageItemsList() {
+            const filter = document.getElementById('manageItemsFilter').value;
+            const filteredItems = filter === 'all' ? menuItems : menuItems.filter(item => item.category === filter);
+            const listContainer = document.getElementById('manageItemsList');
+            
+            document.getElementById('itemCount').textContent = `${filteredItems.length} items`;
+            
+            if (filteredItems.length === 0) {
+                listContainer.innerHTML = `
+                    <div class="text-center py-8 text-gray-400">
+                        <i class="fas fa-inbox text-4xl mb-2"></i>
+                        <p>No items found</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            listContainer.innerHTML = filteredItems.map(item => `
+                <div class="flex items-center gap-4 p-3 bg-gray-50 rounded-xl transition-colors duration-300 hover:bg-gray-100">
+                    ${renderItemImage(item, 'text-3xl')}
+                    <div class="flex-1">
+                        <h4 class="font-semibold text-gray-800">${item.name}</h4>
+                        <p class="text-sm text-gray-500">${getCategoryName(item.category)} • $${item.price.toFixed(2)}</p>
+                    </div>
+                    <button onclick="openEditItem(${item.id})" class="px-3 py-2 bg-orange-100 text-orange-600 rounded-lg hover:bg-orange-200 transition-all">
+                        <i class="fas fa-edit"></i>
+                    </button>
+                    <button onclick="deleteItem(${item.id})" class="px-3 py-2 bg-red-100 text-red-600 rounded-lg hover:bg-red-200 transition-all">
+                        <i class="fas fa-trash"></i>
+                    </button>
+                </div>
+            `).join('');
+        }
+
+        function getCategoryName(category) {
+            const names = {
+                'appetizer': 'Starters',
+                'main': 'Mains',
+                'pizza': 'Pizza',
+                'drink': 'Drinks',
+                'dessert': 'Desserts'
+            };
+            return names[category] || category;
+        }
+
+        function addNewItem() {
+            const name = document.getElementById('newItemName').value.trim();
+            const price = parseFloat(document.getElementById('newItemPrice').value);
+            const category = document.getElementById('newItemCategory').value;
+
+            if (!name) {
+                alert('Please enter an item name');
+                return;
+            }
+            if (isNaN(price) || price <= 0) {
+                alert('Please enter a valid price');
+                return;
+            }
+
+            const newItem = {
+                id: nextItemId++,
+                name: name,
+                price: price,
+                category: category,
+                image: newItemImageData || '🍽️'
+            };
+
+            menuItems.push(newItem);
+            saveMenuItems();
+            
+            resetNewItemForm();
+            
+            renderManageItemsList();
+            renderMenu();
+            alert(`"${name}" has been added to the menu!`);
+        }
+
+        function openEditItem(itemId) {
+            const item = menuItems.find(i => i.id === itemId);
+            if (!item) return;
+
+            document.getElementById('editItemId').value = itemId;
+            document.getElementById('editItemName').value = item.name;
+            document.getElementById('editItemPrice').value = item.price;
+            document.getElementById('editItemCategory').value = item.category;
+            
+            // Set current image in preview
+            editItemImageData = item.image;
+            const preview = document.getElementById('editItemImagePreview');
+            if (item.image && item.image.startsWith('data:image')) {
+                preview.innerHTML = `<img src="${item.image}" class="w-full h-full object-cover rounded-xl">`;
+            } else {
+                preview.innerHTML = `
+                    <div class="text-center">
+                        <span class="text-4xl">${item.image || '🍽️'}</span>
+                        <p class="text-xs text-gray-500 mt-1">Click to change</p>
+                    </div>
+                `;
+            }
+
+            document.getElementById('editItemModal').classList.remove('hidden');
+            document.getElementById('editItemModal').classList.add('flex');
+        }
+
+        function closeEditItem() {
+            document.getElementById('editItemModal').classList.add('hidden');
+            document.getElementById('editItemModal').classList.remove('flex');
+            editItemImageData = null;
+            document.getElementById('editItemImageInput').value = '';
+        }
+
+        function saveEditItem() {
+            const itemId = parseInt(document.getElementById('editItemId').value);
+            const name = document.getElementById('editItemName').value.trim();
+            const price = parseFloat(document.getElementById('editItemPrice').value);
+            const category = document.getElementById('editItemCategory').value;
+
+            if (!name) {
+                alert('Please enter an item name');
+                return;
+            }
+            if (isNaN(price) || price <= 0) {
+                alert('Please enter a valid price');
+                return;
+            }
+
+            const itemIndex = menuItems.findIndex(i => i.id === itemId);
+            if (itemIndex === -1) return;
+
+            menuItems[itemIndex] = {
+                ...menuItems[itemIndex],
+                name: name,
+                price: price,
+                category: category,
+                image: editItemImageData || menuItems[itemIndex].image || '🍽️'
+            };
+
+            saveMenuItems();
+            closeEditItem();
+            renderManageItemsList();
+            renderMenu();
+            alert(`"${name}" has been updated!`);
+        }
+
+        function deleteItem(itemId) {
+            const item = menuItems.find(i => i.id === itemId);
+            if (!item) return;
+
+            if (confirm(`Are you sure you want to delete "${item.name}"?`)) {
+                menuItems = menuItems.filter(i => i.id !== itemId);
+                saveMenuItems();
+                renderManageItemsList();
+                renderMenu();
+                
+                // Also remove from current order if present
+                order = order.filter(i => i.id !== itemId);
+                updateOrderDisplay();
+            }
+        }
+
+        function saveMenuItems() {
+            localStorage.setItem('menuItems', JSON.stringify(menuItems));
+        }
+
+        function loadMenuItems() {
+            const saved = localStorage.getItem('menuItems');
+            if (saved) {
+                menuItems = JSON.parse(saved);
+                // Update nextItemId to be higher than any existing id
+                const maxId = Math.max(...menuItems.map(i => i.id), 0);
+                nextItemId = maxId + 1;
+            }
+        }
+
+        // Load saved menu items on startup
+        loadMenuItems();
+    </script>
+</body>
+</html>
